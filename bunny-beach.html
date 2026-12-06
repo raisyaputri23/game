@@ -1,0 +1,365 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bunny Beach Adventure</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(#79dcff, #fff0bd);
+    color: #55351d;
+}
+
+h1 {
+    margin: 15px 0 5px;
+}
+
+#info {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    font-size: 19px;
+    font-weight: bold;
+    margin: 12px;
+}
+
+#game {
+    position: relative;
+    width: min(95vw, 850px);
+    height: 480px;
+    margin: auto;
+    overflow: hidden;
+    border: 4px solid white;
+    border-radius: 18px;
+
+    background:
+    linear-gradient(
+        to bottom,
+        #59d5f4 0%,
+        #a5efff 35%,
+        #f5d28b 36%,
+        #f5d28b 100%
+    );
+}
+
+/* Laut */
+#sea {
+    position: absolute;
+    top: 175px;
+    width: 100%;
+    height: 100px;
+    background: repeating-linear-gradient(
+        0deg,
+        #159ec9,
+        #159ec9 15px,
+        #43c5e8 20px,
+        #159ec9 35px
+    );
+}
+
+/* Matahari */
+#sun {
+    position: absolute;
+    top: 20px;
+    right: 55px;
+    font-size: 65px;
+}
+
+/* Pohon kelapa */
+#tree {
+    position: absolute;
+    top: 90px;
+    left: 30px;
+    font-size: 75px;
+}
+
+/* Karakter */
+#bunny {
+    position: absolute;
+    left: 100px;
+    top: 330px;
+    font-size: 52px;
+    z-index: 5;
+}
+
+/* Objek */
+.object {
+    position: absolute;
+    font-size: 35px;
+    z-index: 4;
+}
+
+/* Tampilan awal dan game over */
+#message {
+    position: absolute;
+    inset: 0;
+    background: #fff4d9eF;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    padding: 20px;
+}
+
+#message h2 {
+    font-size: 30px;
+}
+
+button {
+    background: #ff9e38;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+    color: white;
+}
+
+button:hover {
+    background: #f47d18;
+}
+
+#controls {
+    display: grid;
+    grid-template-columns: repeat(3, 55px);
+    gap: 5px;
+    justify-content: center;
+    margin: 15px;
+}
+
+#controls button {
+    padding: 10px;
+    font-size: 20px;
+}
+
+#controls button:nth-child(1) {
+    grid-column: 2;
+}
+
+#controls button:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+#controls button:nth-child(3) {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+#controls button:nth-child(4) {
+    grid-column: 2;
+    grid-row: 3;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🐰 Bunny Beach Adventure 🥕</h1>
+
+<div id="info">
+    <div>⭐ Score: <span id="score">0</span></div>
+    <div>🥕 Carrot: <span id="carrot">0</span></div>
+</div>
+
+<div id="game">
+
+    <div id="sun">☀️</div>
+    <div id="tree">🌴</div>
+    <div id="sea"></div>
+
+    <div id="bunny">🐰</div>
+
+    <div id="message">
+        <h2>🐰 Bunny Beach Adventure</h2>
+        <p>Bantu Bobo mencari wortel di tepi pantai!</p>
+        <p>Kumpulkan wortel dan hindari kepiting serta batu.</p>
+        <button onclick="startGame()">START GAME</button>
+    </div>
+
+</div>
+
+<div id="controls">
+    <button onclick="move(0,-1)">⬆️</button>
+    <button onclick="move(-1,0)">⬅️</button>
+    <button onclick="move(1,0)">➡️</button>
+    <button onclick="move(0,1)">⬇️</button>
+</div>
+
+<p>Gunakan tombol panah atau WASD untuk bergerak.</p>
+
+<script>
+const game = document.getElementById("game");
+const bunny = document.getElementById("bunny");
+const message = document.getElementById("message");
+
+let x = 100;
+let y = 330;
+let score = 0;
+let carrots = 0;
+let objects = [];
+let running = false;
+let timer;
+let spawnTimer;
+
+const items = [
+    {emoji: "🥕", type: "carrot"},
+    {emoji: "🥕", type: "carrot"},
+    {emoji: "🥕", type: "carrot"},
+    {emoji: "🌟", type: "gold"},
+    {emoji: "🦀", type: "enemy"},
+    {emoji: "🪨", type: "enemy"}
+];
+
+function startGame() {
+    clearInterval(timer);
+    clearInterval(spawnTimer);
+
+    objects.forEach(obj => obj.element.remove());
+    objects = [];
+
+    x = 100;
+    y = 330;
+    score = 0;
+    carrots = 0;
+
+    updateScore();
+
+    bunny.style.left = x + "px";
+    bunny.style.top = y + "px";
+
+    message.style.display = "none";
+    running = true;
+
+    spawnTimer = setInterval(createObject, 1100);
+    timer = setInterval(updateGame, 30);
+}
+
+function move(dx, dy) {
+    if (!running) return;
+
+    x += dx * 22;
+    y += dy * 22;
+
+    x = Math.max(0, Math.min(game.clientWidth - 50, x));
+    y = Math.max(220, Math.min(game.clientHeight - 55, y));
+
+    bunny.style.left = x + "px";
+    bunny.style.top = y + "px";
+}
+
+document.addEventListener("keydown", function(e) {
+    const key = e.key.toLowerCase();
+
+    if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(key)) {
+        e.preventDefault();
+    }
+
+    if (key === "arrowup" || key === "w") move(0,-1);
+    if (key === "arrowdown" || key === "s") move(0,1);
+    if (key === "arrowleft" || key === "a") move(-1,0);
+    if (key === "arrowright" || key === "d") move(1,0);
+});
+
+function createObject() {
+    if (!running) return;
+
+    const item = items[Math.floor(Math.random() * items.length)];
+
+    const element = document.createElement("div");
+    element.className = "object";
+    element.textContent = item.emoji;
+
+    const obj = {
+        element: element,
+        type: item.type,
+        x: game.clientWidth,
+        y: 230 + Math.random() * 200
+    };
+
+    element.style.left = obj.x + "px";
+    element.style.top = obj.y + "px";
+
+    game.appendChild(element);
+    objects.push(obj);
+}
+
+function updateScore() {
+    document.getElementById("score").textContent = score;
+    document.getElementById("carrot").textContent = carrots;
+}
+
+function updateGame() {
+    if (!running) return;
+
+    for (let i = objects.length - 1; i >= 0; i--) {
+        const obj = objects[i];
+
+        obj.x -= obj.type === "enemy" ? 5 : 4;
+        obj.element.style.left = obj.x + "px";
+
+        const hit =
+            x < obj.x + 35 &&
+            x + 40 > obj.x &&
+            y < obj.y + 35 &&
+            y + 40 > obj.y;
+
+        if (hit) {
+            if (obj.type === "enemy") {
+                endGame();
+                return;
+            }
+
+            if (obj.type === "carrot") {
+                score += 10;
+                carrots++;
+            }
+
+            if (obj.type === "gold") {
+                score += 50;
+            }
+
+            updateScore();
+
+            obj.element.remove();
+            objects.splice(i, 1);
+            continue;
+        }
+
+        if (obj.x < -50) {
+            obj.element.remove();
+            objects.splice(i, 1);
+        }
+    }
+}
+
+function endGame() {
+    running = false;
+
+    clearInterval(timer);
+    clearInterval(spawnTimer);
+
+    message.style.display = "flex";
+
+    message.innerHTML = `
+        <h2>🏖️ GAME OVER!</h2>
+        <h3>⭐ Your Score: ${score}</h3>
+        <p>🥕 Wortel terkumpul: ${carrots}</p>
+        <button onclick="startGame()">PLAY AGAIN</button>
+    `;
+}
+</script>
+
+</body>
+</html>
